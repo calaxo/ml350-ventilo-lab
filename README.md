@@ -11,6 +11,9 @@ Banc d'expérimentation pour la ventilation d'un **HP ProLiant ML350 Gen9**.
 > - **Pas vérifié** : la construction de l'image Docker, le workflow GitHub (jamais lancé, aucune image publiée), le démarrage complet du conteneur après ces corrections.
 > - **Absent** : le firmware de l'ESP32, l'authentification de l'API, tout arrêt automatique en cas de température élevée (les ventilateurs d'origine restent les seuls garde-fous).
 >
+> - **Montage de l'auteur** : les 4 ventilateurs d'origine du serveur sont conservés et restent pilotés par l'iLO ; ce projet ne commande que 4 ventilateurs **ajoutés** sur les dissipateurs. Il n'est pas fait pour remplacer la ventilation d'origine : sans elle, rien ici ne protège le serveur si le programme s'arrête.
+> - **Plafonds des expériences** (choisis arbitrairement, modifiables dans le code) : 200 paliers, 24 h au total, 1 à 3600 s par palier.
+>
 > Les tests se lancent avec `npm ci --prefix BACK --ignore-scripts && npm test`.
 
 ## À quoi ça sert
