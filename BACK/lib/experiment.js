@@ -148,4 +148,4 @@ function status() {
   };
 }
 
-module.exports = { start, stop, status };
+module.exports = { start, stop, status, NB_FANS };

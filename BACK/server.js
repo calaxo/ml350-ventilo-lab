@@ -128,7 +128,10 @@ app.post('/api/experiment/start', (req, res) => {
   try {
     const body = req.body || {};
     const cfg = {
-      fans: Array.isArray(body.fans) ? body.fans.map(Number) : [],
+      // "all" (envoyé par l'interface) = tous les ventilateurs.
+      fans: body.fans === 'all'
+        ? Array.from({ length: experiment.NB_FANS }, (_, i) => i)
+        : Array.isArray(body.fans) ? body.fans.map(Number) : [],
       from: Number(body.from),
       to: Number(body.to),
       step: Number(body.step),
