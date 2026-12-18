@@ -27,7 +27,7 @@ de duty cycle.
 | GET | `/api/fans` | — | État brut des ventilateurs, lu en direct sur l'ESP |
 | POST | `/api/fans/:i` | `{ pct }` | Règle le ventilateur `i` (0-based) sur `pct`% |
 | POST | `/api/fans` | `{ pct }` | Règle tous les ventilateurs sur `pct`% |
-| GET | `/api/set` | `?i=&pct=` | Proxy direct vers l'API native de l'ESP (`i=all` accepté) |
+| POST | `/api/set` | `{ i, pct }` | Équivalent de l'API native de l'ESP (`i` : 0 à 3 ou `"all"`). Anciennement en GET : retiré, une action ne passe pas par GET |
 | GET | `/api/telemetry` | `?limit=N` | N derniers échantillons du ring buffer (tous si omis) |
 | GET | `/api/stream` | — | Flux SSE : un événement `data:` par nouvel échantillon |
 | POST | `/api/experiment/start` | `{ fans, from, to, step, dwellSec, others }` | Démarre un balayage |
@@ -57,8 +57,9 @@ curl -X POST http://localhost:5500/api/fans/0 \
 curl -X POST http://localhost:5500/api/fans \
   -H "Content-Type: application/json" -d '{"pct":30}'
 
-# Compat directe (proxy natif ESP)
-curl "http://localhost:5500/api/set?i=all&pct=0"
+# Compat (équivalent de l'API native de l'ESP)
+curl -X POST http://localhost:5500/api/set \
+  -H "Content-Type: application/json" -d '{"i":"all","pct":0}'
 
 # 200 derniers échantillons
 curl "http://localhost:5500/api/telemetry?limit=200"

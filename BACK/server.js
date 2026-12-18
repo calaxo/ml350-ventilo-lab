@@ -18,6 +18,13 @@ const ASSETS_DIR = path.join(__dirname, 'assets');
 
 app.use(express.json());
 
+// Convertit en nombre sans accepter null, true, "" ou les tableaux (NaN dans ces cas).
+function toNum(v) {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && v.trim() !== '') return Number(v);
+  return NaN;
+}
+
 // Front buildé (Vite) servi en statique.
 app.use(express.static(ASSETS_DIR));
 
@@ -43,7 +50,7 @@ app.get('/api/fans', async (req, res) => {
 // Règle un ventilateur précis. Body JSON : { pct }.
 app.post('/api/fans/:i', async (req, res) => {
   const i = Number(req.params.i);
-  const pct = Number(req.body && req.body.pct);
+  const pct = toNum(req.body && req.body.pct);
 
   if (!Number.isInteger(i) || i < 0 || i >= experiment.NB_FANS) {
     return res.status(400).json({ error: `Index de ventilateur invalide (0 à ${experiment.NB_FANS - 1})` });
@@ -61,7 +68,7 @@ app.post('/api/fans/:i', async (req, res) => {
 
 // Règle tous les ventilateurs. Body JSON : { pct }.
 app.post('/api/fans', async (req, res) => {
-  const pct = Number(req.body && req.body.pct);
+  const pct = toNum(req.body && req.body.pct);
 
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
     return res.status(400).json({ error: 'pct doit être un nombre entre 0 et 100' });
@@ -74,19 +81,20 @@ app.post('/api/fans', async (req, res) => {
   }
 });
 
-// Compat directe : même signature que l'API native de l'ESP (proxy).
-app.get('/api/set', async (req, res) => {
-  const { i, pct } = req.query;
-  const pctNum = Number(pct);
+// Compat : équivalent de l'API native de l'ESP, mais en POST (une action ne passe
+// jamais par GET). Body JSON : { i: 0..3 | "all", pct }.
+app.post('/api/set', async (req, res) => {
+  const { i, pct } = req.body || {};
+  const pctNum = toNum(pct);
 
   if (i === undefined || pct === undefined) {
-    return res.status(400).json({ error: 'Paramètres i et pct requis' });
+    return res.status(400).json({ error: 'Champs i et pct requis (body JSON)' });
   }
   if (!Number.isFinite(pctNum) || pctNum < 0 || pctNum > 100) {
     return res.status(400).json({ error: 'pct doit être un nombre entre 0 et 100' });
   }
 
-  const iNum = Number(i);
+  const iNum = toNum(i);
   if (i !== 'all' && (!Number.isInteger(iNum) || iNum < 0 || iNum >= experiment.NB_FANS)) {
     return res.status(400).json({ error: `i doit valoir "all" ou un entier de 0 à ${experiment.NB_FANS - 1}` });
   }
@@ -140,10 +148,10 @@ app.post('/api/experiment/start', (req, res) => {
       fans: body.fans === 'all'
         ? Array.from({ length: experiment.NB_FANS }, (_, i) => i)
         : Array.isArray(body.fans) ? body.fans.map(Number) : [],
-      from: Number(body.from),
-      to: Number(body.to),
-      step: Number(body.step),
-      dwellSec: Number(body.dwellSec),
+      from: toNum(body.from),
+      to: toNum(body.to),
+      step: toNum(body.step),
+      dwellSec: toNum(body.dwellSec),
       others: body.others === undefined ? 'keep' : body.others,
     };
     res.json(experiment.start(cfg));
