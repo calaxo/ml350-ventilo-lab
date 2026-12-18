@@ -39,14 +39,18 @@ Tout autre contrôleur qui parle ce petit protocole peut convenir. L'iLO est **f
 
 ## Installation avec Docker
 
-Une image est construite par la CI GitHub et publiée sur `ghcr.io/calaxo/ml350-ventilo-lab` (voir `.github/workflows/build.yml`). Vous pouvez aussi la construire vous-même (voir « Développement »).
+**Aucune image toute faite n'est publiée pour l'instant** : on construit l'image soi-même (Node 22 recommandé). Le front doit être compilé avant, car l'image embarque `BACK/assets/`.
 
 ```bash
 cp .env.example .env        # puis éditer .env (ESP_URL, ILO_HOST, ILO_USER, ILO_PASSWORD)
+npm ci && npm run build     # compile le front dans BACK/assets/
+docker compose build
 docker compose up -d
 ```
 
-L'interface est alors sur `http://<hôte>:8890`. Les données sont dans le volume Docker `ventilo_data` (base `telemetry.db`).
+Par défaut le port n'est lié qu'à `127.0.0.1` (l'API n'a pas d'authentification) : l'interface est sur `http://127.0.0.1:8890`. Pour l'ouvrir au réseau local, modifier la ligne `ports` de `docker-compose.yml` (le commentaire explique comment), en gardant en tête l'avertissement de sécurité ci-dessus.
+
+Le workflow GitHub `.github/workflows/build.yml` sait construire et publier une image sur `ghcr.io` ; il ne se lance que sur une étiquette de version (`v*`) ou à la main, et n'a pas encore été utilisé. S'il l'est un jour, remplacer `build:` par `image:` dans `docker-compose.yml` (indiqué en commentaire). Les données sont dans le volume Docker `ventilo_data` (base `telemetry.db`).
 
 ## Configuration
 
@@ -93,7 +97,7 @@ Structure :
 - Le nombre de ventilateurs pilotables (4) est écrit en dur dans le moteur d'expériences.
 - Le firmware de l'ESP32 n'est pas fourni (voir plus haut).
 - Pas de tests automatisés.
-- La CI se déclenche sur les demandes de fusion vers une branche `build` ou à la main (`workflow_dispatch`) ; l'image est publiée avec les étiquettes `latest`, branche et empreinte du commit.
+- Le workflow d'image (`.github/workflows/build.yml`) ne se lance que sur une étiquette `v*` ou à la main ; il n'a jamais tourné, aucune image n'existe encore.
 
 ## Licence
 
