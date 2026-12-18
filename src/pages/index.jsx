@@ -107,7 +107,7 @@ export default function Dashboard() {
         <div className="grid grid-stats">
           {iloAvailable && oemFans.length ? (
             oemFans.map((f, i) => (
-              <StatTile key={f.label || i} label={f.label || `OEM${i}`} value={f.pct} unit="%" color={FAN_COLORS[i % FAN_COLORS.length]} />
+              <StatTile key={f.label || i} label={f.label || `OEM${i}`} value={f.pct} unit={/rpm/i.test(f.units || "") ? "tr/min" : "%"} color={FAN_COLORS[i % FAN_COLORS.length]} />
             ))
           ) : (
             <StatTile label="Ventilos OEM" value={null} sub="iLO indisponible" />

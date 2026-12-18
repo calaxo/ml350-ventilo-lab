@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 // Slider 0-100% pour un ventilo, avec lecture RPM/duty actuels.
-// onChange(pct) est appelé au relâchement du slider (pas à chaque pixel) pour
-// éviter de spammer le backend/ESP.
+// onChange(pct) est appelé au relâchement du slider (pointeur : souris, doigt, stylet)
+// ou après une touche de déplacement, pas à chaque pixel, pour éviter de spammer le backend/ESP.
 export default function FanControl({ name, color, rpm, duty, pct, onChange, disabled }) {
   const [local, setLocal] = useState(pct ?? 0);
 
@@ -31,9 +31,13 @@ export default function FanControl({ name, color, rpm, duty, pct, onChange, disa
           value={local}
           disabled={disabled}
           onChange={(e) => setLocal(Number(e.target.value))}
-          onMouseUp={(e) => onChange?.(Number(e.target.value))}
-          onTouchEnd={(e) => onChange?.(Number(e.target.value))}
-          onKeyUp={(e) => onChange?.(Number(e.target.value))}
+          onPointerUp={(e) => onChange?.(Number(e.target.value))}
+          onKeyUp={(e) => {
+            // Seules les touches qui déplacent le curseur envoient un ordre (pas Tab, Maj...).
+            if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key)) {
+              onChange?.(Number(e.target.value));
+            }
+          }}
         />
         <span className="fan-pct">{local}%</span>
       </div>

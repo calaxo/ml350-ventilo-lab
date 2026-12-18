@@ -25,7 +25,7 @@ function buildIlo(snap) {
     return {
       ok: true,
       cpuTemps: (snap.temps || []).map((t) => ({ label: t.name, c: t.celsius })),
-      oemFans: (snap.fans || []).map((f) => ({ label: f.name, pct: f.reading })),
+      oemFans: (snap.fans || []).map((f) => ({ label: f.name, pct: f.reading, units: f.units })),
       powerW: typeof snap.power === 'number' ? snap.power : null,
     };
   }
