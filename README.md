@@ -4,6 +4,15 @@
 
 Banc d'expérimentation pour la ventilation d'un **HP ProLiant ML350 Gen9**.
 
+> **État du projet : en cours de mise au point.**
+>
+> - **Marche, sur la machine de l'auteur uniquement** : suivi de l'ESP32, courbes, enregistrement SQLite, réglage des ventilateurs, balayages. Rien n'a été essayé sur un autre matériel ni une autre version d'iLO.
+> - **Corrigé récemment, vérifié seulement par des tests automatiques avec des doublures** (l'ESP, la base et l'iLO sont simulés) : choix « Tous » des expériences, validation et plafonds des entrées de l'API, `/api/set` passé en POST, progression des expériences, lecture des ventilateurs d'origine de l'iLO 4 (`CurrentReading`). **Ces corrections n'ont pas été revérifiées sur le vrai serveur, le vrai ESP32 ni le vrai iLO.**
+> - **Pas vérifié** : la construction de l'image Docker, le workflow GitHub (jamais lancé, aucune image publiée), le démarrage complet du conteneur après ces corrections.
+> - **Absent** : le firmware de l'ESP32, l'authentification de l'API, tout arrêt automatique en cas de température élevée (les ventilateurs d'origine restent les seuls garde-fous).
+>
+> Les tests se lancent avec `npm ci --prefix BACK --ignore-scripts && npm test`.
+
 ## À quoi ça sert
 
 Le projet pilote des ventilateurs supplémentaires (des Noctua posés devant les dissipateurs des processeurs), commandés par un **ESP32**, et les compare aux mesures de l'**iLO 4** du serveur (températures des processeurs, vitesse des ventilateurs d'origine, puissance consommée). La question posée : quand les ventilateurs ajoutés soufflent, la température baisse-t-elle assez pour que les ventilateurs d'origine ralentissent ?
@@ -92,11 +101,13 @@ Structure :
 
 ## Limites connues
 
-- **Les ventilateurs d'origine peuvent s'afficher vides.** Sur l'iLO 4 du ML350 Gen9, la vitesse des ventilateurs semble être exposée dans le champ Redfish `CurrentReading` (en pourcentage), alors que `BACK/lib/ilo.js` ne lit que `Reading` (constaté sur une machine, non corrigé). Correctif probable : lire `f.Reading ?? f.CurrentReading`.
+- **Ventilateurs d'origine (iLO 4).** Ils étaient affichés vides parce que l'iLO 4 donne leur vitesse dans `CurrentReading` (en pourcentage) et non `Reading`. Le code lit maintenant `CurrentReading` avec repli sur `Reading`, mais ce correctif n'est testé qu'avec une réponse simulée, pas sur un vrai iLO.
 - Seul le ML350 Gen9 avec iLO 4 a servi de référence. Les autres serveurs ou versions d'iLO ne sont pas testés.
 - Le nombre de ventilateurs pilotables (4) est écrit en dur dans le moteur d'expériences.
 - Le firmware de l'ESP32 n'est pas fourni (voir plus haut).
-- Pas de tests automatisés.
+- Peu de tests : seulement ceux du serveur (`npm test`), sans test de l'interface ni de l'ESP réel.
+- Pas d'arrêt de sécurité : une expérience qui coupe les autres ventilateurs ne s'interrompt pas si la température monte, et les ventilateurs restent à la dernière consigne à l'arrêt.
+- Limites des expériences : 0 à 100 %, au plus 200 paliers de 1 à 3600 s, 24 h au total.
 - Le workflow d'image (`.github/workflows/build.yml`) ne se lance que sur une étiquette `v*` ou à la main ; il n'a jamais tourné, aucune image n'existe encore.
 
 ## Licence
