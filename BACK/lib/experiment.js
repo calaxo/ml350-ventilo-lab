@@ -10,6 +10,11 @@ const esp = require('./esp');
 
 const NB_FANS = 4; // FAN1..FAN4
 
+// Plafonds de validation (évitent un tableau de paliers géant ou une expérience sans fin).
+const MAX_STEPS = 200;           // nombre maximal de paliers
+const MAX_DWELL_SEC = 3600;      // durée maximale d'un palier
+const MAX_TOTAL_SEC = 24 * 3600; // durée totale maximale d'une expérience
+
 function initialState() {
   return {
     running: false,
@@ -98,17 +103,42 @@ function finish() {
   state.currentStep = null;
 }
 
+// Vérifie et borne la configuration. Lève une Error au message clair (-> HTTP 400).
+function validateConfig(cfg) {
+  if (!cfg || typeof cfg !== 'object') throw new Error('Configuration manquante.');
+  if (!Array.isArray(cfg.fans) || cfg.fans.length === 0) {
+    throw new Error("fans doit être \"all\" ou un tableau non vide d'index de ventilateurs.");
+  }
+  if (cfg.fans.some((i) => !Number.isInteger(i) || i < 0 || i >= NB_FANS)) {
+    throw new Error(`Index de ventilateur invalide : attendu un entier de 0 à ${NB_FANS - 1}.`);
+  }
+  if (![cfg.from, cfg.to, cfg.step].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    throw new Error('from/to/step doivent être des nombres.');
+  }
+  if (cfg.from < 0 || cfg.from > 100 || cfg.to < 0 || cfg.to > 100) {
+    throw new Error('from et to doivent être compris entre 0 et 100 (%).');
+  }
+  if (cfg.step <= 0 || cfg.step > 100) {
+    throw new Error('step doit être compris entre 1 et 100 (%), strictement positif.');
+  }
+  if (!Number.isFinite(cfg.dwellSec) || cfg.dwellSec < 1 || cfg.dwellSec > MAX_DWELL_SEC) {
+    throw new Error(`dwellSec doit être compris entre 1 et ${MAX_DWELL_SEC} secondes.`);
+  }
+  const nbSteps = Math.floor(Math.abs(cfg.to - cfg.from) / cfg.step) + 1;
+  if (nbSteps > MAX_STEPS) {
+    throw new Error(`Trop de paliers (${nbSteps}) : maximum ${MAX_STEPS}. Augmentez step.`);
+  }
+  if (nbSteps * cfg.dwellSec > MAX_TOTAL_SEC) {
+    throw new Error('Expérience trop longue : maximum 24 h au total (paliers x durée).');
+  }
+}
+
 // Démarre une expérience. Lève une erreur si une expé tourne déjà ou si cfg est invalide.
 function start(cfg) {
   if (state.running) {
     throw new Error("Une expérience est déjà en cours, stoppez-la avant d'en démarrer une autre.");
   }
-  if (!Array.isArray(cfg.fans) || cfg.fans.length === 0 || cfg.fans.some((i) => !Number.isInteger(i))) {
-    throw new Error('cfg.fans doit être un tableau non vide d\'index de ventilateurs entiers.');
-  }
-  if (![cfg.from, cfg.to, cfg.step].every((v) => typeof v === 'number' && Number.isFinite(v))) {
-    throw new Error('from/to/step doivent être des nombres.');
-  }
+  validateConfig(cfg);
 
   const expId = `exp-${Date.now()}`;
   state = {
@@ -148,4 +178,4 @@ function status() {
   };
 }
 
-module.exports = { start, stop, status, NB_FANS };
+module.exports = { start, stop, status, NB_FANS, MAX_STEPS, MAX_DWELL_SEC };

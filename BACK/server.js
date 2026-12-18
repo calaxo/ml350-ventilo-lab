@@ -45,8 +45,8 @@ app.post('/api/fans/:i', async (req, res) => {
   const i = Number(req.params.i);
   const pct = Number(req.body && req.body.pct);
 
-  if (!Number.isInteger(i) || i < 0) {
-    return res.status(400).json({ error: 'Index de ventilateur invalide' });
+  if (!Number.isInteger(i) || i < 0 || i >= experiment.NB_FANS) {
+    return res.status(400).json({ error: `Index de ventilateur invalide (0 à ${experiment.NB_FANS - 1})` });
   }
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
     return res.status(400).json({ error: 'pct doit être un nombre entre 0 et 100' });
@@ -86,8 +86,13 @@ app.get('/api/set', async (req, res) => {
     return res.status(400).json({ error: 'pct doit être un nombre entre 0 et 100' });
   }
 
+  const iNum = Number(i);
+  if (i !== 'all' && (!Number.isInteger(iNum) || iNum < 0 || iNum >= experiment.NB_FANS)) {
+    return res.status(400).json({ error: `i doit valoir "all" ou un entier de 0 à ${experiment.NB_FANS - 1}` });
+  }
+
   try {
-    const status = i === 'all' ? await esp.setAll(pctNum) : await esp.setFan(Number(i), pctNum);
+    const status = i === 'all' ? await esp.setAll(pctNum) : await esp.setFan(iNum, pctNum);
     res.json(status);
   } catch (err) {
     res.status(502).json({ error: err.message });
@@ -127,6 +132,9 @@ app.get('/api/stream', (req, res) => {
 app.post('/api/experiment/start', (req, res) => {
   try {
     const body = req.body || {};
+    if (body.others !== undefined && body.others !== 'off' && body.others !== 'keep') {
+      return res.status(400).json({ error: 'others doit valoir "off" ou "keep".' });
+    }
     const cfg = {
       // "all" (envoyé par l'interface) = tous les ventilateurs.
       fans: body.fans === 'all'
@@ -135,8 +143,8 @@ app.post('/api/experiment/start', (req, res) => {
       from: Number(body.from),
       to: Number(body.to),
       step: Number(body.step),
-      dwellSec: Number(body.dwellSec) || 0,
-      others: body.others === 'off' ? 'off' : 'keep',
+      dwellSec: Number(body.dwellSec),
+      others: body.others === undefined ? 'keep' : body.others,
     };
     res.json(experiment.start(cfg));
   } catch (err) {
