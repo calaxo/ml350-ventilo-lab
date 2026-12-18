@@ -147,7 +147,7 @@ app.post('/api/experiment/start', (req, res) => {
       // "all" (envoyé par l'interface) = tous les ventilateurs.
       fans: body.fans === 'all'
         ? Array.from({ length: experiment.NB_FANS }, (_, i) => i)
-        : Array.isArray(body.fans) ? body.fans.map(Number) : [],
+        : Array.isArray(body.fans) ? body.fans.map(toNum) : [],
       from: toNum(body.from),
       to: toNum(body.to),
       step: toNum(body.step),
