@@ -10,13 +10,18 @@ const path = require('node:path');
 
 // --- Doublures injectées dans le cache de require, avant de charger le serveur ---
 const espCalls = [];
+let espFail = false; // simule un ESP qui refuse les ordres
 function stub(rel, exports) {
   const file = require.resolve(path.join(__dirname, '..', rel));
   require.cache[file] = { id: file, filename: file, loaded: true, exports };
 }
 stub('lib/esp.js', {
   getStatus: async () => ({ fans: [] }),
-  setFan: async (i, pct) => { espCalls.push(['fan', i, pct]); return { fans: [] }; },
+  setFan: async (i, pct) => {
+    if (espFail) throw new Error('ESP injoignable');
+    espCalls.push(['fan', i, pct]);
+    return { fans: [] };
+  },
   setAll: async (pct) => { espCalls.push(['all', pct]); return { fans: [] }; },
 });
 stub('lib/store.js', {
@@ -38,7 +43,7 @@ test.before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(() => { experiment.stop(); server.close(); });
-test.beforeEach(() => { experiment.stop(); espCalls.length = 0; });
+test.beforeEach(() => { experiment.stop(); espCalls.length = 0; espFail = false; });
 
 const post = (url, body) => fetch(base + url, {
   method: 'POST',
@@ -167,4 +172,23 @@ test('parseThermal lit CurrentReading (forme iLO 4) et se replie sur Reading', (
   const autre = parseThermal({ Fans: [{ Name: 'F', Reading: 5400, ReadingUnits: 'RPM' }] });
   assert.deepEqual(autre.fans, [{ name: 'F', reading: 5400, units: 'RPM' }]);
   assert.deepEqual(parseThermal({}), { temps: [], fans: [] });
+});
+
+// --- 5. ordre refusé par l'ESP : signalé dans l'état de l'expérience ---
+test("un ordre refusé par l'ESP est signalé dans /api/experiment", async () => {
+  espFail = true;
+  const res = await startExp();
+  assert.equal(res.status, 200);
+  await tick();
+  const st = await (await fetch(base + '/api/experiment')).json();
+  assert.ok(st.espErrors >= 1);
+  assert.match(st.lastError, /ESP injoignable/);
+  // une expérience suivante repart à zéro
+  espFail = false;
+  await post('/api/experiment/stop', {});
+  await startExp();
+  await tick();
+  const st2 = await (await fetch(base + '/api/experiment')).json();
+  assert.equal(st2.espErrors, 0);
+  assert.equal(st2.lastError, null);
 });

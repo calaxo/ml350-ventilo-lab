@@ -240,6 +240,12 @@ export default function Experiments() {
                 <div className="progress-bar-fill" style={{ width: `${progressPct}%` }} />
               </div>
             )}
+            {experiment.espErrors > 0 && (
+              <p style={{ color: "var(--danger, #d33)", fontSize: "0.85rem" }}>
+                Attention : {experiment.espErrors} ordre(s) refusé(s) par l'ESP, les mesures de cette expérience
+                peuvent être fausses. Dernière erreur : {experiment.lastError}
+              </p>
+            )}
           </div>
         ) : (
           <p className="muted">Aucune expérience en cours.</p>

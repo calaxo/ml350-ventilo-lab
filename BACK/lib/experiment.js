@@ -25,6 +25,8 @@ function initialState() {
     totalSteps: 0,
     startedAt: null,
     cancelled: false,
+    espErrors: 0,      // ordres refusés ou sans réponse de l'ESP depuis le début
+    lastError: null,   // dernier message d'erreur de l'ESP
   };
 }
 
@@ -42,6 +44,13 @@ function buildSteps(from, to, step) {
   return steps;
 }
 
+// Garde trace d'un ordre refusé par l'ESP : visible dans l'état de l'expérience.
+function noteEspError(msg) {
+  state.espErrors += 1;
+  state.lastError = msg;
+  console.error(`[experiment] ${msg}`);
+}
+
 // Applique un palier de duty aux ventilos ciblés, en gérant l'option "others".
 async function applyStep(cfg, duty) {
   const targets = new Set(cfg.fans);
@@ -52,7 +61,7 @@ async function applyStep(cfg, duty) {
       try {
         await esp.setFan(i, 0);
       } catch (err) {
-        console.error(`[experiment] mise à 0 du ventilo ${i} échouée : ${err.message}`);
+        noteEspError(`mise à 0 du ventilo ${i} échouée : ${err.message}`);
       }
     }
   }
@@ -61,7 +70,7 @@ async function applyStep(cfg, duty) {
     try {
       await esp.setFan(i, duty);
     } catch (err) {
-      console.error(`[experiment] setFan(${i}, ${duty}) échoué : ${err.message}`);
+      noteEspError(`setFan(${i}, ${duty}) échoué : ${err.message}`);
     }
   }
 }
@@ -187,6 +196,8 @@ function status() {
     stepIndex: state.stepIndex,
     totalSteps: state.totalSteps,
     startedAt: state.startedAt,
+    espErrors: state.espErrors,
+    lastError: state.lastError,
   };
 }
 
