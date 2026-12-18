@@ -55,8 +55,8 @@ export default function DataPage() {
           <button onClick={load} disabled={loading}>
             {loading ? "..." : "Rafraîchir"}
           </button>
-          <a href={api.exportUrl({ limit })} target="_blank" rel="noreferrer">
-            <button type="button">Exporter (JSONL)</button>
+          <a href={api.exportUrl()} target="_blank" rel="noreferrer">
+            <button type="button">Exporter tout (JSONL)</button>
           </a>
         </div>
       </div>

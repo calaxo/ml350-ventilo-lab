@@ -167,7 +167,19 @@ function stop() {
 
 // État courant + progression, pour l'API et pour le marquage des échantillons télémétrie.
 function status() {
+  // Progression estimée au temps écoulé (paliers x durée) : champs lus par l'interface.
+  let progressPct = null;
+  let etaSec = null;
+  if (state.running && state.cfg && state.totalSteps > 0) {
+    const totalSec = state.totalSteps * state.cfg.dwellSec;
+    const elapsedSec = Math.max(0, (Date.now() - Date.parse(state.startedAt)) / 1000);
+    progressPct = Math.min(100, Math.round((elapsedSec / totalSec) * 100));
+    etaSec = Math.max(0, Math.round(totalSec - elapsedSec));
+  }
   return {
+    progressPct,
+    etaSec,
+    currentPct: state.currentStep ? state.currentStep.duty : null,
     running: state.running,
     id: state.id,
     cfg: state.cfg,

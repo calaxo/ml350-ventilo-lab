@@ -28,12 +28,12 @@ de duty cycle.
 | POST | `/api/fans/:i` | `{ pct }` | Règle le ventilateur `i` (0-based) sur `pct`% |
 | POST | `/api/fans` | `{ pct }` | Règle tous les ventilateurs sur `pct`% |
 | POST | `/api/set` | `{ i, pct }` | Équivalent de l'API native de l'ESP (`i` : 0 à 3 ou `"all"`). Anciennement en GET : retiré, une action ne passe pas par GET |
-| GET | `/api/telemetry` | `?limit=N` | N derniers échantillons du ring buffer (tous si omis) |
+| GET | `/api/telemetry` | `?limit=N` | N derniers échantillons (2000 par défaut, 100000 au maximum) |
 | GET | `/api/stream` | — | Flux SSE : un événement `data:` par nouvel échantillon |
 | POST | `/api/experiment/start` | `{ fans, from, to, step, dwellSec, others }` | Démarre un balayage |
 | POST | `/api/experiment/stop` | — | Stoppe l'expérience en cours |
-| GET | `/api/experiment` | — | État + progression de l'expérience |
-| GET | `/api/export` | `?date=YYYYMMDD` | Télécharge le JSONL du jour |
+| GET | `/api/experiment` | — | État + progression de l'expérience (`progressPct`, `currentPct`, `etaSec`, `null` hors balayage) |
+| GET | `/api/export` | `?date=YYYYMMDD` et/ou `?exp=<id>` | Télécharge le JSONL (tout, ou filtré par jour et/ou expérience) ; pas de `limit` |
 
 `others` (dans `/api/experiment/start`) : `"off"` met tous les ventilateurs
 non ciblés à 0% à chaque palier, `"keep"` (défaut) les laisse tels quels.
