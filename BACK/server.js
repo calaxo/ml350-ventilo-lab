@@ -209,16 +209,22 @@ app.use((err, req, res, next) => {
 
 // --- Démarrage ---------------------------------------------------------------
 
-app.listen(config.port, () => {
-  console.log(`[server] ML350 Ventilo Lab backend démarré sur le port ${config.port}`);
-  console.log(`[server] ESP_URL=${config.espUrl} | iLO=${config.ilo.host || 'désactivé'}`);
-  telemetry.start();
-});
+// Le serveur ne démarre que lancé directement (node server.js) : les tests
+// importent `app` sans ouvrir de port ni lancer la collecte.
+if (require.main === module) {
+  app.listen(config.port, () => {
+    console.log(`[server] ML350 Ventilo Lab backend démarré sur le port ${config.port}`);
+    console.log(`[server] ESP_URL=${config.espUrl} | iLO=${config.ilo.host || 'désactivé'}`);
+    telemetry.start();
+  });
 
-// Filets de sécurité : logger sans jamais planter le process.
-process.on('unhandledRejection', (reason) => {
-  console.error('[server] unhandledRejection :', reason);
-});
-process.on('uncaughtException', (err) => {
-  console.error('[server] uncaughtException :', err);
-});
+  // Filets de sécurité : logger sans jamais planter le process.
+  process.on('unhandledRejection', (reason) => {
+    console.error('[server] unhandledRejection :', reason);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('[server] uncaughtException :', err);
+  });
+}
+
+module.exports = app;

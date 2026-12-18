@@ -5,7 +5,8 @@
   "description": "Backend Express : sert le front buildé + API de pilotage ESP32 / collecte iLO / expériences.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",
