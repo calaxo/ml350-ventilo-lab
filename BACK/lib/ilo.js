@@ -44,19 +44,24 @@ async function redfishGet(path) {
   return res.json();
 }
 
-// Températures + ventilos OEM, depuis /redfish/v1/Chassis/1/Thermal.
-async function getThermal() {
-  const data = await redfishGet('/redfish/v1/Chassis/1/Thermal');
-
+// Extrait températures + ventilos OEM d'une réponse Redfish /Chassis/1/Thermal.
+// Sur l'iLO 4, la vitesse d'un ventilateur est dans `CurrentReading` (en %) ;
+// `Reading` est utilisé par d'autres implémentations Redfish, d'où le repli.
+function parseThermal(data) {
   const temps = (data.Temperatures || [])
     .filter((t) => t.ReadingCelsius !== null && t.ReadingCelsius !== undefined)
     .map((t) => ({ name: t.Name, celsius: t.ReadingCelsius }));
 
   const fans = (data.Fans || [])
-    .filter((f) => f.Reading !== null && f.Reading !== undefined)
-    .map((f) => ({ name: f.Name, reading: f.Reading, units: f.ReadingUnits || null }));
+    .map((f) => ({ name: f.Name, reading: f.CurrentReading ?? f.Reading, units: f.ReadingUnits || null }))
+    .filter((f) => f.reading !== null && f.reading !== undefined);
 
   return { temps, fans };
+}
+
+// Températures + ventilos OEM, depuis /redfish/v1/Chassis/1/Thermal.
+async function getThermal() {
+  return parseThermal(await redfishGet('/redfish/v1/Chassis/1/Thermal'));
 }
 
 // Puissance consommée (W), depuis /redfish/v1/Chassis/1/Power. null si absente.
@@ -80,4 +85,4 @@ async function getSnapshot() {
   }
 }
 
-module.exports = { isConfigured, getSnapshot };
+module.exports = { isConfigured, getSnapshot, parseThermal };
