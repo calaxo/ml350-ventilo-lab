@@ -40,7 +40,7 @@ export const api = {
   get: (path, opts) => request(path, { ...opts, method: "GET" }),
   post: (path, body, opts) => request(path, { ...opts, method: "POST", body }),
 
-  // Endpoints connus du backend (voir CLAUDE.md / BACK/README.md).
+  // Endpoints connus du backend (voir BACK/README.md).
   status: () => request("/api/status"),
   setFan: (i, pct) => request(`/api/fans/${i}`, { method: "POST", body: { pct } }),
   telemetry: (params = {}) => {

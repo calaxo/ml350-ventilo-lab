@@ -3,8 +3,8 @@ FROM node:22-alpine AS deps
 # (uniquement dans cet étage : le binaire compilé est ensuite copié dans runner).
 RUN apk add --no-cache libc6-compat python3 make g++
 WORKDIR /app
-COPY package.json ./
-RUN npm install --only=production
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
 FROM node:22-alpine AS runner
 WORKDIR /app

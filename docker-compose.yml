@@ -7,7 +7,10 @@ services:
     container_name: ml350-ventilo-lab
     restart: unless-stopped
     ports:
-      - "8890:5500"
+      # Par défaut, joignable seulement depuis cette machine (l'API n'a pas
+      # d'authentification). Pour l'ouvrir au réseau local, remplacer par
+      # "8890:5500" (toutes les interfaces) ou "192.0.2.5:8890:5500" (une adresse précise).
+      - "127.0.0.1:8890:5500"
     environment:
       - PORT=5500
       - ESP_URL=${ESP_URL:-http://192.168.4.1}
@@ -22,7 +25,7 @@ services:
       - ventilo_data:/data
 
 # Sécurité : l'API n'a AUCUNE authentification. Ne pas publier ce port sur
-# Internet. Pour limiter à la machine locale : "127.0.0.1:8890:5500".
+# Internet (voir le commentaire de `ports` pour l'ouvrir au réseau local).
 # Si l'ESP ou l'iLO ne sont pas joignables depuis le réseau bridge par défaut,
 # remplacer 'ports' par :
 #   network_mode: host
