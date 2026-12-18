@@ -1,0 +1,14 @@
+node_modules/
+BACK/assets/
+BACK/node_modules/
+BACK/data/
+dist/
+.env
+.env.*
+!.env.example
+*.local
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db

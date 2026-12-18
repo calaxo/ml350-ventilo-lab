@@ -1,0 +1,62 @@
+/* Styles du layout (barre de nav + conteneur global) */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(14, 17, 22, 0.9);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1.25rem;
+  flex-wrap: wrap;
+}
+
+.app-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.app-title small {
+  font-weight: 400;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+}
+
+.app-nav {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.app-nav a {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.88rem;
+  padding: 0.4em 0.8em;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.app-nav a:hover {
+  color: var(--text);
+  background: var(--bg-elevated-2);
+}
+
+.app-nav a.active {
+  color: var(--text);
+  background: var(--bg-elevated-2);
+  border-color: var(--border);
+}
+
+.app-status {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

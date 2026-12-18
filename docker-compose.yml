@@ -1,0 +1,31 @@
+# ML350 Ventilo Lab — exemple de déploiement Docker Compose.
+# L'image est buildée et poussée par la CI GitHub sur ghcr.io.
+# Variables : voir .env.example (docker compose les lit dans un fichier .env).
+services:
+  ml350-ventilo-lab:
+    image: ghcr.io/calaxo/ml350-ventilo-lab:latest
+    container_name: ml350-ventilo-lab
+    restart: unless-stopped
+    ports:
+      - "8890:5500"
+    environment:
+      - PORT=5500
+      - ESP_URL=${ESP_URL:-http://192.168.4.1}
+      - POLL_INTERVAL=${POLL_INTERVAL:-5}
+      - DATA_DIR=/data
+      - MAX_DB_MB=${MAX_DB_MB:-9500}
+      - ILO_HOST=${ILO_HOST:-}
+      - ILO_USER=${ILO_USER:-}
+      - ILO_PASSWORD=${ILO_PASSWORD:-}
+      - ILO_INSECURE=${ILO_INSECURE:-true}
+    volumes:
+      - ventilo_data:/data
+
+# Sécurité : l'API n'a AUCUNE authentification. Ne pas publier ce port sur
+# Internet. Pour limiter à la machine locale : "127.0.0.1:8890:5500".
+# Si l'ESP ou l'iLO ne sont pas joignables depuis le réseau bridge par défaut,
+# remplacer 'ports' par :
+#   network_mode: host
+
+volumes:
+  ventilo_data:

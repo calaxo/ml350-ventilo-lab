@@ -1,0 +1,151 @@
+'use strict';
+
+// Moteur d'expériences séquentielles et annulable : balaie un ou plusieurs
+// ventilateurs sur une plage de duty (from -> to par pas de step), en
+// attendant dwellSec à chaque palier. S'appuie sur esp.setFan pour piloter
+// l'ESP ; le poller de télémétrie (lib/telemetry.js) interroge status() à
+// chaque tick pour marquer les échantillons avec l'id d'expérience courant.
+
+const esp = require('./esp');
+
+const NB_FANS = 4; // FAN1..FAN4
+
+function initialState() {
+  return {
+    running: false,
+    id: null,
+    cfg: null,
+    currentStep: null, // { fans:[...], duty }
+    stepIndex: -1,
+    totalSteps: 0,
+    startedAt: null,
+    cancelled: false,
+  };
+}
+
+let state = initialState();
+let dwellTimer = null;
+
+function buildSteps(from, to, step) {
+  const s = Math.abs(step) || 1;
+  const steps = [];
+  if (from <= to) {
+    for (let v = from; v <= to; v += s) steps.push(v);
+  } else {
+    for (let v = from; v >= to; v -= s) steps.push(v);
+  }
+  return steps;
+}
+
+// Applique un palier de duty aux ventilos ciblés, en gérant l'option "others".
+async function applyStep(cfg, duty) {
+  const targets = new Set(cfg.fans);
+
+  if (cfg.others === 'off') {
+    for (let i = 0; i < NB_FANS; i++) {
+      if (targets.has(i)) continue;
+      try {
+        await esp.setFan(i, 0);
+      } catch (err) {
+        console.error(`[experiment] mise à 0 du ventilo ${i} échouée : ${err.message}`);
+      }
+    }
+  }
+
+  for (const i of targets) {
+    try {
+      await esp.setFan(i, duty);
+    } catch (err) {
+      console.error(`[experiment] setFan(${i}, ${duty}) échoué : ${err.message}`);
+    }
+  }
+}
+
+function wait(ms) {
+  return new Promise((resolve) => {
+    dwellTimer = setTimeout(resolve, ms);
+  });
+}
+
+// Boucle séquentielle. `expId` sert de garde : si une autre expé a démarré
+// entre-temps (ou que celle-ci a été stoppée), la boucle s'arrête proprement.
+async function runLoop(cfg, expId) {
+  const steps = buildSteps(cfg.from, cfg.to, cfg.step);
+  state.totalSteps = steps.length;
+
+  for (let i = 0; i < steps.length; i++) {
+    if (state.id !== expId || state.cancelled) return;
+
+    const duty = steps[i];
+    state.stepIndex = i;
+    state.currentStep = { fans: cfg.fans, duty };
+
+    await applyStep(cfg, duty);
+
+    if (state.id !== expId || state.cancelled) return;
+    await wait(Math.max(0, cfg.dwellSec) * 1000);
+  }
+
+  if (state.id === expId && !state.cancelled) {
+    finish();
+  }
+}
+
+function finish() {
+  if (dwellTimer) clearTimeout(dwellTimer);
+  dwellTimer = null;
+  state.running = false;
+  state.currentStep = null;
+}
+
+// Démarre une expérience. Lève une erreur si une expé tourne déjà ou si cfg est invalide.
+function start(cfg) {
+  if (state.running) {
+    throw new Error("Une expérience est déjà en cours, stoppez-la avant d'en démarrer une autre.");
+  }
+  if (!Array.isArray(cfg.fans) || cfg.fans.length === 0 || cfg.fans.some((i) => !Number.isInteger(i))) {
+    throw new Error('cfg.fans doit être un tableau non vide d\'index de ventilateurs entiers.');
+  }
+  if (![cfg.from, cfg.to, cfg.step].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    throw new Error('from/to/step doivent être des nombres.');
+  }
+
+  const expId = `exp-${Date.now()}`;
+  state = {
+    ...initialState(),
+    running: true,
+    id: expId,
+    cfg,
+    startedAt: new Date().toISOString(),
+  };
+
+  runLoop(cfg, expId).catch((err) => {
+    console.error(`[experiment] échec de la boucle : ${err.message}`);
+    if (state.id === expId) finish();
+  });
+
+  return status();
+}
+
+// Stoppe l'expérience en cours (sans effet si aucune expé ne tourne).
+function stop() {
+  if (!state.running) return status();
+  state.cancelled = true;
+  finish();
+  return status();
+}
+
+// État courant + progression, pour l'API et pour le marquage des échantillons télémétrie.
+function status() {
+  return {
+    running: state.running,
+    id: state.id,
+    cfg: state.cfg,
+    currentStep: state.currentStep,
+    stepIndex: state.stepIndex,
+    totalSteps: state.totalSteps,
+    startedAt: state.startedAt,
+  };
+}
+
+module.exports = { start, stop, status };

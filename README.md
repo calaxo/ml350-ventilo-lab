@@ -1,0 +1,100 @@
+# ml350-ventilo-lab
+
+*English summary: a small web app and HTTP backend to drive and monitor extra fans added to an HP ProLiant ML350 Gen9 (controlled through an ESP32 PWM controller) and to correlate them with CPU temperatures, OEM fan speeds and power draw read from the server's iLO 4 over Redfish. React front end, Express + SQLite back end, one Docker image. Hobby project, MIT licensed, no warranty. Changing server cooling can overheat your hardware, and the iLO must never be exposed to the Internet.*
+
+Banc d'expérimentation pour la ventilation d'un **HP ProLiant ML350 Gen9**.
+
+## À quoi ça sert
+
+Le projet pilote des ventilateurs supplémentaires (des Noctua posés devant les dissipateurs des processeurs), commandés par un **ESP32**, et les compare aux mesures de l'**iLO 4** du serveur (températures des processeurs, vitesse des ventilateurs d'origine, puissance consommée). La question posée : quand les ventilateurs ajoutés soufflent, la température baisse-t-elle assez pour que les ventilateurs d'origine ralentissent ?
+
+L'application permet de :
+
+- régler la vitesse (PWM, 0 à 100 %) de chaque ventilateur ajouté et lire son régime ;
+- enregistrer toutes les `POLL_INTERVAL` secondes (5 par défaut) l'état de l'ESP et de l'iLO dans une base SQLite ;
+- voir les courbes en direct dans le navigateur et exporter les données en JSONL ;
+- lancer des **expériences** : balayage automatique d'un ou plusieurs ventilateurs de `from` % à `to` % par pas, avec une durée par palier.
+
+## Matériel concerné
+
+Écrit pour ce matériel précis, rien n'a été testé ailleurs :
+
+- un serveur **HP ProLiant ML350 Gen9** avec son **iLO 4** (API Redfish `/redfish/v1/Chassis/1/Thermal` et `/Power`) ;
+- un **ESP32** relié à **4 ventilateurs PWM** (le nombre de 4 est écrit en dur dans `BACK/lib/experiment.js`).
+
+**Le firmware de l'ESP32 n'est pas dans ce dépôt.** Le backend attend seulement que l'ESP réponde en HTTP à :
+
+- `GET /api/status` : `{ "fans": [ { "i": 0, "name": "...", "rpm": 1440, "duty": 60 }, ... ] }`
+- `GET /api/set?i=<index|all>&pct=<0-100>` : règle un ventilateur (ou tous) et renvoie le même état.
+
+Tout autre contrôleur qui parle ce petit protocole peut convenir. L'iLO est **facultatif** : sans `ILO_HOST`, seules les données de l'ESP sont suivies.
+
+## Avertissements de sécurité (à lire avant d'installer)
+
+- **Risque pour le matériel.** Baisser ou couper des ventilateurs peut faire surchauffer un serveur. Les ventilateurs d'origine ne sont pas pilotés par ce projet et continuent de compenser, mais ne lancez pas d'expérience sans surveiller les températures, surtout dans une pièce chaude. Le logiciel est fourni sans garantie (voir `LICENSE`).
+- **Aucune authentification sur l'API.** Quiconque joint le port du backend peut régler les ventilateurs, lancer une expérience et télécharger l'historique. À n'utiliser que sur un réseau local de confiance, ou derrière un proxy inverse avec authentification. Ne publiez jamais ce port sur Internet.
+- **Ne jamais exposer l'iLO sur Internet.** Placez-le sur un réseau de gestion isolé. Créez dans l'iLO un compte **en lecture seule** pour cette application : elle ne fait que des lectures.
+- Les identifiants de l'iLO se mettent dans `.env` (ignoré par git), jamais dans le code ni dans le `docker-compose.yml`.
+- `ILO_INSECURE=true` (défaut) désactive la vérification du certificat de l'iLO, qui est auto-signé d'origine. Passez à `false` si vous avez installé un vrai certificat.
+
+## Installation avec Docker
+
+Une image est construite par la CI GitHub et publiée sur `ghcr.io/calaxo/ml350-ventilo-lab` (voir `.github/workflows/build.yml`). Vous pouvez aussi la construire vous-même (voir « Développement »).
+
+```bash
+cp .env.example .env        # puis éditer .env (ESP_URL, ILO_HOST, ILO_USER, ILO_PASSWORD)
+docker compose up -d
+```
+
+L'interface est alors sur `http://<hôte>:8890`. Les données sont dans le volume Docker `ventilo_data` (base `telemetry.db`).
+
+## Configuration
+
+Toute la configuration passe par des variables d'environnement (modèle : `.env.example`).
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `PORT` | `5500` | Port HTTP du serveur (front + API) |
+| `ESP_URL` | `http://192.168.4.1` | Adresse de l'ESP32. Le défaut est l'adresse du point d'accès de repli de l'ESP32 ; en usage normal, mettre l'adresse de l'ESP sur votre réseau |
+| `POLL_INTERVAL` | `5` | Intervalle de collecte, en secondes |
+| `DATA_DIR` | `/data` | Dossier de la base SQLite |
+| `MAX_DB_MB` | `9500` | Taille maximale de la base, en Mo ; au-delà, les plus vieux échantillons sont purgés |
+| `ILO_HOST` | *(vide)* | Adresse de l'iLO ; vide = iLO désactivé |
+| `ILO_USER`, `ILO_PASSWORD` | *(vides)* | Identifiants de l'iLO |
+| `ILO_INSECURE` | `true` | Ignore la vérification TLS de l'iLO |
+
+L'API HTTP du backend est décrite dans [`BACK/README.md`](BACK/README.md).
+
+## Développement
+
+```bash
+# Front (rechargement à chaud, proxy de /api vers le backend sur le port 5500)
+npm install && npm run dev
+
+# Backend (dans un autre terminal ; les variables se passent dans l'environnement)
+cd BACK && npm install && DATA_DIR=./data ESP_URL=http://192.0.2.10 node server.js
+```
+
+`npm run build` compile le front dans `BACK/assets/`, que le backend sert ensuite. L'image Docker (`BACK/Dockerfile`) embarque le backend et ce front compilé.
+
+Structure :
+
+| Chemin | Rôle |
+|--------|------|
+| `src/` | front React (pages routées automatiquement par `vite-plugin-pages`) |
+| `BACK/` | backend Express et `Dockerfile` |
+| `BACK/lib/` | accès ESP, accès iLO, télémétrie, expériences, stockage |
+| `docker-compose.yml` | exemple de déploiement |
+
+## Limites connues
+
+- **Les ventilateurs d'origine peuvent s'afficher vides.** Sur l'iLO 4 du ML350 Gen9, la vitesse des ventilateurs semble être exposée dans le champ Redfish `CurrentReading` (en pourcentage), alors que `BACK/lib/ilo.js` ne lit que `Reading` (constaté sur une machine, non corrigé). Correctif probable : lire `f.Reading ?? f.CurrentReading`.
+- Seul le ML350 Gen9 avec iLO 4 a servi de référence. Les autres serveurs ou versions d'iLO ne sont pas testés.
+- Le nombre de ventilateurs pilotables (4) est écrit en dur dans le moteur d'expériences.
+- Le firmware de l'ESP32 n'est pas fourni (voir plus haut).
+- Pas de tests automatisés.
+- La CI se déclenche sur les demandes de fusion vers une branche `build` ou à la main (`workflow_dispatch`) ; l'image est publiée avec les étiquettes `latest`, branche et empreinte du commit.
+
+## Licence
+
+[MIT](LICENSE). Projet amateur, sans lien avec HPE ni Noctua ; les noms de produits appartiennent à leurs propriétaires.
