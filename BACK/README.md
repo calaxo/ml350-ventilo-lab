@@ -23,7 +23,7 @@ de duty cycle.
 | Méthode | Route | Body / Query | Description |
 |---|---|---|---|
 | GET | `/api/health` | — | `{ ok: true }` |
-| GET | `/api/status` | — | Dernier échantillon connu (esp + ilo + exp) |
+| GET | `/api/status` | — | Dernier échantillon connu : `{ t, fans, espOk, ilo, exp }` (`fans` : `[{i,name,rpm,duty}]`, `ilo` et `exp` valent `null` si absents). Si la base est vide : `{ t: null, ms: …, esp: null, ilo: null, exp: null }` |
 | GET | `/api/fans` | — | État brut des ventilateurs, lu en direct sur l'ESP |
 | POST | `/api/fans/:i` | `{ pct }` | Règle le ventilateur `i` (0-based) sur `pct`% |
 | POST | `/api/fans` | `{ pct }` | Règle tous les ventilateurs sur `pct`% |
@@ -32,7 +32,7 @@ de duty cycle.
 | GET | `/api/stream` | — | Flux SSE : un événement `data:` par nouvel échantillon |
 | POST | `/api/experiment/start` | `{ fans, from, to, step, dwellSec, others }` | Démarre un balayage |
 | POST | `/api/experiment/stop` | — | Stoppe l'expérience en cours |
-| GET | `/api/experiment` | — | État + progression de l'expérience (`progressPct`, `currentPct`, `etaSec`, `null` hors balayage) |
+| GET | `/api/experiment` | — | État + progression de l'expérience (`progressPct`, `currentPct`, `etaSec`, `null` hors balayage ; `espErrors` et `lastError` : ordres refusés par l'ESP depuis le début de l'expérience) |
 | GET | `/api/export` | `?date=YYYYMMDD` et/ou `?exp=<id>` | Télécharge le JSONL (tout, ou filtré par jour et/ou expérience) ; pas de `limit` |
 
 `others` (dans `/api/experiment/start`) : `"off"` met tous les ventilateurs
@@ -85,7 +85,7 @@ curl -OJ "http://localhost:5500/api/export?date=20260711"
 ```bash
 cd BACK
 npm install
-node server.js
+DATA_DIR=./data node server.js   # sans DATA_DIR, le serveur tente d'écrire dans /data
 ```
 
 Le front (`npm run dev` à la racine) proxifie `/api` vers `http://localhost:5500`

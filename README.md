@@ -8,7 +8,7 @@ Banc d'expérimentation pour la ventilation d'un **HP ProLiant ML350 Gen9**.
 >
 > - **Marche, sur la machine de l'auteur uniquement** : suivi de l'ESP32, courbes, enregistrement SQLite, réglage des ventilateurs, balayages. Rien n'a été essayé sur un autre matériel ni une autre version d'iLO.
 > - **Corrigé récemment, vérifié seulement par des tests automatiques avec des doublures** (l'ESP, la base et l'iLO sont simulés) : choix « Tous » des expériences, validation et plafonds des entrées de l'API, `/api/set` passé en POST, progression des expériences, lecture des ventilateurs d'origine de l'iLO 4 (`CurrentReading`). **Ces corrections n'ont pas été revérifiées sur le vrai serveur, le vrai ESP32 ni le vrai iLO.**
-> - **Pas vérifié** : la construction de l'image Docker, le workflow GitHub (jamais lancé, aucune image publiée), le démarrage complet du conteneur après ces corrections.
+> - **Pas vérifié** : l'interface React (aucun test), la construction de l'image Docker, le workflow GitHub (jamais lancé, aucune image publiée), le démarrage complet du conteneur après ces corrections.
 > - **Absent** : le firmware de l'ESP32, l'authentification de l'API, tout arrêt automatique en cas de température élevée (les ventilateurs d'origine restent les seuls garde-fous).
 >
 > - **Montage de l'auteur** : les 4 ventilateurs d'origine du serveur sont conservés et restent pilotés par l'iLO ; ce projet ne commande que 4 ventilateurs **ajoutés** sur les dissipateurs. Il n'est pas fait pour remplacer la ventilation d'origine : sans elle, rien ici ne protège le serveur si le programme s'arrête.
@@ -111,6 +111,15 @@ Structure :
 - Peu de tests : seulement ceux du serveur (`npm test`), sans test de l'interface ni de l'ESP réel.
 - Pas d'arrêt de sécurité : une expérience qui coupe les autres ventilateurs ne s'interrompt pas si la température monte, et les ventilateurs restent à la dernière consigne à l'arrêt.
 - Limites des expériences : 0 à 100 %, au plus 200 paliers de 1 à 3600 s, 24 h au total.
+- **Pas de blocage des réglages manuels pendant une expérience.** Seule l'interface grise les curseurs ; l'API accepte un ordre manuel (par exemple avec `curl`) qui entre en conflit avec le balayage, et un nouvel ordre manuel n'arrête pas l'expérience.
+- **`others: "off"`** (choix par défaut de l'interface) met à 0 % les ventilateurs non ciblés à chaque palier. C'est un défaut risqué pour la température : choisissez « garder » si vous n'êtes pas sûr.
+- **Ordre refusé par l'ESP pendant une expérience.** L'expérience continue ; l'état renvoyé par `/api/experiment` (`espErrors`, `lastError`) et un message dans l'interface le signalent, mais les échantillons stockés ne portent pas cette information. Les mesures d'une expérience affichant des erreurs sont à écarter.
+- **Arrêt d'une expérience** : l'ordre en cours d'envoi à l'ESP n'est pas interrompu et un palier peut finir d'être envoyé juste après « Stop » ; un redémarrage du conteneur en plein balayage perd l'état de l'expérience et laisse les ventilateurs à leur dernière consigne.
+- **Progression et durée restante** : estimées au temps écoulé, sans compter la durée des appels à l'ESP ; elles dérivent légèrement.
+- **Interface** : après un réglage, la consigne affichée vient du dernier échantillon (jusqu'à `POLL_INTERVAL` secondes de retard). Si l'ESP est injoignable, les curseurs retombent à 0 % sans que les ventilateurs soient réellement à 0. Les ventilateurs d'origine sont affichés en % ou en tr/min selon l'unité donnée par l'iLO, mais le graphique « Vitesse ventilos OEM » est toujours étiqueté en %.
+- **`PORT` dans `.env`** n'a aucun effet avec Docker : `docker-compose.yml` fixe `PORT=5500` dans le conteneur ; le port de l'hôte (8890) se change dans le fichier compose.
+- **Export** (`/api/export`) : lecture synchrone de la base ; sur une grosse base, le serveur ne répond plus aux autres requêtes pendant l'export. Le serveur ne contrôle pas l'en-tête `Host` (attaque par « DNS rebinding » possible depuis un navigateur sur la machine) et `POST /api/experiment/stop` n'exige pas de type de contenu : gardez le port sur un réseau de confiance.
+- `ILO_INSECURE` vaut `true` par défaut (certificat auto-signé de l'iLO) : passez-le à `false` si votre iLO a un certificat valide.
 - Le workflow d'image (`.github/workflows/build.yml`) ne se lance que sur une étiquette `v*` ou à la main ; il n'a jamais tourné, aucune image n'existe encore.
 
 ## Licence
